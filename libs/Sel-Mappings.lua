@@ -325,6 +325,11 @@ data.spells.unbridled = S{'Thunderbolt','Harden Shell','Absolute Terror','Gates 
 	'Blistering Roar','Uproot','Crashing Thunder','Polar Roar','Mighty Guard','Cruel Joke','Cesspool',
 	'Tearing Gust'}
 
+data.spells.ammo_spell_types = S{'BardSong', 'Geomancy'}
+data.spells.enchantment_spell_type_exemptions = {
+	['HoxneAmpulla'] = data.spells.ammo_spell_types
+}
+
 -------------------------------------------------------------------------------------------------------------------
 -- Ability Related Lists and Mappings
 -------------------------------------------------------------------------------------------------------------------
@@ -343,6 +348,11 @@ data.abilities.black_to_white_stratagems = {['Parsimony']='Penury',['Alacrity']=
 data.abilities.enmity = {}
 data.abilities.enmity.short_cooldown = {'Provoke','Boost'}
 data.abilities.enmity.long_cooldown = {'Warcry','Defender','Aggressor','Berserk','Souleater','Last Resort','Arcane Circle'}
+
+data.abilities.ammo_abilities = S{"Tomahawk", "Angon", "Bestial Loyalty", "Call Beast", "Reward"}
+data.abilities.enchantment_item_exemptions = {
+	['HoxneAmpulla'] = data.abilities.ammo_abilities
+}
 
 -------------------------------------------------------------------------------------------------------------------
 -- Job Related Lists
@@ -397,6 +407,10 @@ data.equipment.magian_tp_bonus_melee_weapons = S{
 	'Hitaki','Uzura +3','Uzura +2',
 	'Ukaldi','Makhila +3','Makhila +2',
 	'Kantonotachi','Keitonotachi +3','Keitonotachi +2'
+}
+
+data.equipment.enchantment_items = {
+	['HoxneAmpulla'] = {range=nil, ranged=nil, ammo="Hoxne Ampulla"}
 }
 
 data.equipment.magian_tp_bonus_ranged_weapons = S{'Ataktos','Anarchy +3','Anarchy +2','Accipiter','Sparrowhawk +3','Sparrowhawk +2'}

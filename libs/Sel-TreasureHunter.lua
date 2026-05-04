@@ -126,10 +126,11 @@ end
 -------------------------------------------------------------------------------------------------------------------
 
 -- Set locked TH flag to true, and disable relevant gear slots.
-function lock_TH()
+function lock_TH(treasureSet)
+	treasureSet = treasureSet or get_treasure_set()
     state.th_gear_is_locked = true
     local slots = T{}
-    internal_disable_set(sets.TreasureHunter, "TreasureHunter")
+    internal_disable_set(treasureSet, "TreasureHunter")
 end
 
 
@@ -142,14 +143,24 @@ function unlock_TH()
     send_command('gs c update')
 end
 
+function get_treasure_set()
+	local treasureSet = sets.TreasureHunter
+	if state.EnchantmentItem.value ~= 'Off' then
+		if treasureSet[state.EnchantmentItem.value] then
+			treasureSet = treasureSet[state.EnchantmentItem.value]
+		end
+		treasureSet = set_combine(treasureSet, data.equipment.enchantment_items[state.EnchantmentItem.value])
+	end
+end
 
 -- For any active TH mode, if we haven't already tagged this target, equip TH gear and lock slots until we manage to hit it.
 function TH_for_first_hit()
     if player.status == 'Engaged' and state.TreasureMode.value ~= 'None' and state.DefenseMode.value == 'None' and not silent_check_disable() then
         if not info.tagged_mobs[player.target.id] then
             if _settings.debug_mode then add_to_chat(123,'Prepping for first hit on '..tostring(player.target.id)..'.') end
-            equip(sets.TreasureHunter)
-            lock_TH()
+			local treasureSet = get_treasure_set()
+            equip(treasureSet)
+            lock_TH(treasureSet)
         elseif state.th_gear_is_locked then
             if _settings.debug_mode then add_to_chat(123,'Target '..player.target.id..' has been tagged.  Unlocking.') end
             unlock_TH()

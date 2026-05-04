@@ -131,6 +131,7 @@ function init_include()
 	state.WeaponskillMode		= M{['description'] = 'Weaponskill Mode', 'Match'}
 	state.AspisMode				= M{['description'] = 'Aspis Mode', '250','500','1000','Always','Never'}
 	state.Uninterruptible 		= M{['description'] = 'Uninterruptible','Delay','Off','Full'}
+	state.EnchantmentItem		= M{['description'] = 'Enchantment Item', 'Off', 'HoxneAmpulla'}
 	
 	state.AdjustTargets			= M(true, 'Automatically Adjust Targets')
 	state.AutoAcceptRaiseMode	= M(false, 'Auto Accept Raise Mode')
@@ -170,6 +171,7 @@ function init_include()
 	state.UnlockWeapons			= M(false, 'Unlock Weapons')
 	state.UseCustomTimers		= M(true, 'Use Custom Timers')
 	state.WakeUpWeapons			= M(false, 'Wake Up Weapons')
+	state.AutoEnchantmentItem	= M(true, 'Auto Apply Enchantment Item')
 
 	state.Buff = {}
 	NotifyBuffs = S{}
@@ -814,6 +816,9 @@ function handle_actions(spell, action)
 		end
 		check_rare_ammo(spell, spellMap, eventArgs)
 	end
+	
+	equip(apply_enchantment_item({}, spell, spellMap))
+	
 end
 
 --------------------------------------
@@ -1636,7 +1641,7 @@ function get_idle_set(petStatus)
 	
 	idleSet = apply_defense(idleSet)
 	idleSet = apply_kiting(idleSet)
-	
+
 	if silent_check_disable() and state.DefenseMode.value == 'None' then
 		if state.IdleMode.value:contains('MDT') and sets.defense.MDT then
 			idleSet = set_combine(idleSet, sets.defense.MDT)
@@ -1654,6 +1659,8 @@ function get_idle_set(petStatus)
 	if extra_user_customize_idle_set then
 		idleSet = extra_user_customize_idle_set(idleSet)
 	end
+
+	idleSet = apply_enchantment_item(idleSet)
 
 	return idleSet
 end
@@ -1691,6 +1698,8 @@ function get_melee_set(petStatus)
 		meleeSet = meleeSet[state.HybridMode.current]
 		mote_vars.set_breadcrumbs:append(state.HybridMode.current)
 	end
+
+	meleeSet = apply_enchantment_set(meleeSet)
 
 	for _,group in ipairs(classes.CustomMeleeGroups) do
 		if meleeSet[group] then
@@ -1748,6 +1757,8 @@ function get_melee_set(petStatus)
 		meleeSet = set_combine(meleeSet, sets.weapons[state.Weapons.value])
 	end
 	
+	meleeSet = apply_enchantment_item(meleeSet)
+	
 	return meleeSet
 end
 
@@ -1784,6 +1795,8 @@ function get_resting_set(petStatus)
 		restingSet = restingSet[state.RestingMode.current]
 		mote_vars.set_breadcrumbs:append(state.RestingMode.current)
 	end
+	
+	restingSet = apply_enchantment_item(restingSet)
 
 	return restingSet
 end
@@ -1851,6 +1864,8 @@ function get_precast_set(spell, spellMap)
 			mote_vars.set_breadcrumbs:append(state.CastingMode.current)
 		end
 
+		equipSet = apply_enchantment_set(equipSet) -- get enchantment set now, before it's lost in the set_combines below
+
 		if can_dual_wield then
 			if sets.precast.FC[spell.english] and sets.precast.FC[spell.english][state.CastingMode.current] and sets.precast.FC[spell.english][state.CastingMode.current].DW then
 				equipSet = set_combine(equipSet, sets.precast.FC[spell.english][state.CastingMode.current].DW)
@@ -1878,6 +1893,9 @@ function get_precast_set(spell, spellMap)
 	elseif spell.action_type == 'Ranged Attack' then
 		equipSet = get_ranged_set(equipSet, spell, spellMap)
 	end
+
+	equipSet = apply_enchantment_set(equipSet, spell, spellMap)
+	--equipSet = apply_enchantment_item(equipSet, spell, spellMap)
 
 	-- Return whatever we've constructed.
 	return equipSet
@@ -1934,6 +1952,8 @@ function get_midcast_set(spell, spellMap)
 			mote_vars.set_breadcrumbs:append(state.CastingMode.current)
 		end
 		
+		equipSet = apply_enchantment_set(equipSet) -- get enchantment set now, before it's lost in the set_combines below
+		
 		if can_dual_wield then
 			if sets.midcast[spell.english] and sets.midcast[spell.english][state.CastingMode.current] and sets.midcast[spell.english][state.CastingMode.current].DW then
 				equipSet = set_combine(equipSet, sets.midcast[spell.english][state.CastingMode.current].DW)
@@ -1952,6 +1972,8 @@ function get_midcast_set(spell, spellMap)
 	elseif spell.action_type == 'Ranged Attack' then
 		equipSet = get_ranged_set(equipSet, spell, spellMap)
 	end
+	
+	--equipSet = apply_enchantment_item(equipSet, spell, spellMap)
 	
 	-- Return whatever we've constructed.
 	return equipSet
@@ -1993,6 +2015,8 @@ function get_pet_midcast_set(spell, spellMap)
 			end
 		end
 	end
+
+	--equipSet = apply_enchantment_item(equipSet, spell, spellMap)
 
 	return equipSet
 end
@@ -2241,6 +2265,38 @@ function get_named_set(equipSet, spell, spellMap)
 	end
 end
 
+-- Check if the current equipment set has an alternative set provided for the current enchantment item (eg. sets.engaged.WS['Raging Fists'].HoxneAmpulla)
+function apply_enchantment_set(equipSet, spell, spellMap)
+	if not equipSet then return equipSet end
+	
+	if state.EnchantmentItem.value ~= 'Off' and equipSet[state.EnchantmentItem.value] and buffactive['enchantment'] then -- and item_equippable ? or superfluous
+		equipSet = equipSet[state.EnchantmentItem.value]
+		mote_vars.set_breadcrumbs:append(state.EnchantmentItem.value)
+	end
+	
+	return equipSet
+	
+end
+
+-- Apply the enchantment item itself to the set provided (eg. add combine in ammo="Hoxne Ampulla")
+function apply_enchantment_item(equipSet, spell, spellMap)
+
+	if not equipSet then equipSet = {} end
+	if state.EnchantmentItem.value == 'Off' then return equipSet end
+	
+	if spell and spell.action_type == 'Ability' and data.abilities.enchantment_item_exemptions[state.EnchantmentItem.value] and data.abilities.enchantment_item_exemptions[state.EnchantmentItem.value]:contains(spell.name) then
+		return equipSet -- Dont put enchantment item in set if its an exempt JA (eg. dont overwrite tomahawks with ampulla)
+	end
+	if spell and data.spells.enchantment_spell_type_exemptions[state.EnchantmentItem.value] and data.spells.enchantment_spell_type_exemptions[state.EnchantmentItem.value]:contains(spell.type) then
+		return equipSet -- Dont put enchantment item in set if its an exempt magic type (eg. allow instrument and bell swaps when using ampulla)
+	end
+	
+	equipSet = set_combine(equipSet, data.equipment.enchantment_items[state.EnchantmentItem.value])
+	
+	return equipSet
+	
+end
+
 -------------------------------------------------------------------------------------------------------------------
 -- Hooks for other events.
 -------------------------------------------------------------------------------------------------------------------
@@ -2359,6 +2415,9 @@ function status_change(newStatus, oldStatus)
 		handle_equipping_gear(newStatus)
 		display_breadcrumbs()
 	end
+	
+	equip(apply_enchantment_item({}))
+	
 end
 
 -- Handle notifications of general state change.
